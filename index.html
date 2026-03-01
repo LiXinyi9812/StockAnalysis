@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI股票分析工具 - 《证券分析》专业版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1a56db', success: '#10b981', danger: '#ef4444', warning: '#f59e0b'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 font-sans">
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-line-chart text-primary text-2xl"></i>
+                <h1 class="text-xl font-bold text-gray-800">AI股票分析工具 - 《证券分析》原则</h1>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <section class="mb-12 text-center">
+            <h2 class="text-3xl font-bold text-gray-800 mb-4">基于本杰明·格雷厄姆价值投资原则</h2>
+            <div class="max-w-2xl mx-auto flex flex-col md:flex-row gap-4">
+                <input type="text" id="stock-code" placeholder="输入股票代码 (例如: 000636, 600519, AAPL)" class="flex-grow px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary outline-none">
+                <button id="analyze-btn" class="bg-primary text-white px-8 py-3 rounded-lg font-medium hover:bg-blue-700 transition-all">开始分析</button>
+            </div>
+        </section>
+
+        <section id="loading-section" class="hidden mb-12 text-center">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mb-4"></div>
+            <p class="text-gray-600">正在运用《证券分析》原则计算内在价值...</p>
+        </section>
+
+        <section id="analysis" class="hidden">
+            <!-- 核心行情卡片 -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6 border-l-4 border-primary">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h2 id="stock-name" class="text-3xl font-bold text-gray-800">---</h2>
+                        <p class="text-gray-500"><span id="stock-code-display">---</span> | <span id="stock-exchange">---</span></p>
+                    </div>
+                    <div class="text-right">
+                        <div id="current-price" class="text-4xl font-bold text-gray-800">0.00</div>
+                        <div class="text-lg font-medium">
+                            <span id="price-change">0.00</span>
+                            (<span id="price-change-percent">0.00%</span>)
+                        </div>
+                        <p id="last-update" class="text-xs text-gray-400 mt-2">最后更新: ---</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">动态市盈率 (PE动)</p>
+                        <p id="pe-ratio" class="text-xl font-bold">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">滚动市盈率 (PE TTM)</p>
+                        <p id="pe-ttm-ratio" class="text-xl font-bold">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">市净率 (PB)</p>
+                        <p id="pb-ratio" class="text-xl font-bold">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">每股收益 EPS (TTM)</p>
+                        <p id="eps-display" class="text-xl font-bold">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">股息率</p>
+                        <p id="div-yield-display" class="text-xl font-bold">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">成交量</p>
+                        <p id="volume-display" class="text-xl font-bold">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">格雷厄姆评分</p>
+                        <p id="graham-score" class="text-xl font-bold text-primary">---</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-500">预期增长率 (g)</p>
+                        <p id="g-val-top" class="text-xl font-bold text-primary">---</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 证券分析核心评估 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <div class="lg:col-span-2 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fa fa-balance-scale text-primary mr-2"></i>
+                        《证券分析》内在价值评估
+                    </h3>
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+                            <div>
+                                <p class="text-sm text-blue-600 font-medium">估算内在价值 (Intrinsic Value)</p>
+                                <p class="text-xs text-blue-400">格雷厄姆公式: EPS(TTM) × (8.5 + 2×<span id="g-val-display">---</span>%) &nbsp;|&nbsp; EPS(TTM) = <span id="eps-formula-display">---</span></p>
+                            </div>
+                            <div id="intrinsic-value" class="text-2xl font-bold text-blue-700">---</div>
+                        </div>
+                        
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <span class="font-bold text-gray-700">安全边际 (Margin of Safety)</span>
+                                <span id="safety-margin-val" class="font-bold">---</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-4">
+                                <div id="safety-margin-bar" class="h-4 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2">格雷厄姆建议安全边际应大于 30% 以抵御市场波动。</p>
+                        </div>
+
+                        <div class="border-t pt-4">
+                            <h4 class="font-bold text-gray-800 mb-4">格雷厄姆选股准则核对</h4>
+                            <div id="graham-rules-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <!-- 动态插入准则 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-xl font-bold mb-4 flex items-center">
+                        <i class="fa fa-gavel text-primary mr-2"></i>
+                        投资结论
+                    </h3>
+                    <div class="text-center py-6">
+                        <div id="eval-icon" class="mb-4"></div>
+                        <p id="eval-summary" class="font-bold text-2xl mb-2">---</p>
+                        <p id="advice-text" class="text-gray-600">---</p>
+                    </div>
+                    <div class="border-t pt-4 mt-4">
+                        <p class="text-sm text-gray-500 leading-relaxed">
+                            <strong>格雷厄姆原则</strong>：投资行为必须基于深入的分析，确保本金安全并获得满意的回报。不符合这些标准的行为就是投机。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h3 class="text-lg font-bold mb-4">价格走势 (30日)</h3>
+                    <canvas id="price-chart"></canvas>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h3 class="text-lg font-bold mb-4">成交量分析</h3>
+                    <canvas id="volume-chart"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-gray-800 text-white py-8 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p>&copy; 2026 AI股票分析工具 - 遵循《证券分析》经典理论. 保留所有权利.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.getElementById('stock-code');
+            const btn = document.getElementById('analyze-btn');
+            const loading = document.getElementById('loading-section');
+            const analysis = document.getElementById('analysis');
+
+            const charts = { price: null, volume: null };
+
+            const fetchData = async (code) => {
+                loading.classList.remove('hidden');
+                analysis.classList.add('hidden');
+                
+                try {
+                    const res = await fetch(`http://127.0.0.1:5000/api/analyze/${code}`);
+                    if (!res.ok) throw new Error('获取数据失败，请检查代码是否正确');
+                    const data = await res.json();
+                    renderAnalysis(data, code);
+                } catch (err) {
+                    alert(err.message);
+                } finally {
+                    loading.classList.add('hidden');
+                }
+            };
+
+            const renderAnalysis = (data, code) => {
+                document.getElementById('stock-name').textContent = data.name;
+                document.getElementById('stock-code-display').textContent = code.toUpperCase();
+                document.getElementById('stock-exchange').textContent = data.exchange;
+                
+                const prefix = data.exchange.includes('NASDAQ') ? '$' : '¥';
+                document.getElementById('current-price').textContent = `${prefix}${data.price.toFixed(2)}`;
+                
+                const changeEl = document.getElementById('price-change');
+                const percentEl = document.getElementById('price-change-percent');
+                const color = data.change >= 0 ? 'text-success' : 'text-danger';
+                
+                changeEl.textContent = (data.change >= 0 ? '+' : '') + data.change.toFixed(2);
+                percentEl.textContent = (data.change >= 0 ? '+' : '') + data.changePercent.toFixed(2) + '%';
+                changeEl.parentElement.className = `text-lg font-medium ${color}`;
+                
+                document.getElementById('last-update').textContent = `最后更新: ${data.lastUpdate}`;
+                document.getElementById('pe-ratio').textContent = data.metrics.pe > 0 ? data.metrics.pe.toFixed(2) : '---';
+                document.getElementById('pe-ttm-ratio').textContent = data.metrics.pe_ttm > 0 ? data.metrics.pe_ttm.toFixed(2) : '---';
+                document.getElementById('pb-ratio').textContent = data.metrics.pb > 0 ? data.metrics.pb.toFixed(2) : '---';
+                document.getElementById('eps-display').textContent = data.metrics.eps > 0 ? `${prefix}${data.metrics.eps.toFixed(2)}` : '---';
+                document.getElementById('div-yield-display').textContent = data.metrics.divYield > 0 ? data.metrics.divYield.toFixed(2) + '%' : '暂无';
+                document.getElementById('volume-display').textContent = data.financials.currentVolume;
+                document.getElementById('graham-score').textContent = data.metrics.grahamScore;
+                document.getElementById('g-val-top').textContent = data.metrics.g + '%';
+                document.getElementById('g-val-display').textContent = data.metrics.g;
+                document.getElementById('eps-formula-display').textContent = data.metrics.eps > 0 ? `${prefix}${data.metrics.eps.toFixed(2)}` : '无法计算';
+
+                // 证券分析部分
+                const iv = data.metrics.intrinsicValue;
+                document.getElementById('intrinsic-value').textContent = iv > 0 ? `${prefix}${iv.toFixed(2)}` : '无法计算';
+                
+                const sm = data.metrics.safetyMargin;
+                const smValEl = document.getElementById('safety-margin-val');
+                smValEl.textContent = sm.toFixed(1) + '%';
+                smValEl.className = `font-bold ${sm >= 30 ? 'text-success' : (sm > 0 ? 'text-warning' : 'text-danger')}`;
+                
+                const smBar = document.getElementById('safety-margin-bar');
+                const barWidth = Math.min(Math.max(sm, 0), 100);
+                smBar.style.width = barWidth + '%';
+                smBar.className = `h-4 rounded-full transition-all duration-500 ${sm >= 30 ? 'bg-success' : (sm > 0 ? 'bg-warning' : 'bg-danger')}`;
+
+                // 渲染格雷厄姆准则列表
+                const rulesList = document.getElementById('graham-rules-list');
+                rulesList.innerHTML = data.graham_analysis.map(rule => `
+                    <div class="flex items-center p-2 border rounded-lg ${rule.check ? 'bg-green-50 border-green-100' : 'bg-gray-50 border-gray-100'}">
+                        <i class="fa ${rule.check ? 'fa-check-circle text-success' : 'fa-times-circle text-gray-300'} mr-2"></i>
+                        <div class="text-xs">
+                            <p class="font-bold ${rule.check ? 'text-green-800' : 'text-gray-500'}">${rule.name}</p>
+                            <p class="text-gray-400">${rule.desc}</p>
+                        </div>
+                    </div>
+                `).join('');
+
+                // 总结与建议
+                document.getElementById('eval-summary').textContent = data.summary.evaluation;
+                document.getElementById('advice-text').textContent = data.summary.advice;
+                const iconEl = document.getElementById('eval-icon');
+                if (sm >= 30) {
+                    iconEl.innerHTML = '<i class="fa fa-trophy text-5xl text-success"></i>';
+                } else if (sm > 0) {
+                    iconEl.innerHTML = '<i class="fa fa-hand-stop-o text-5xl text-warning"></i>';
+                } else {
+                    iconEl.innerHTML = '<i class="fa fa-warning text-5xl text-danger"></i>';
+                }
+
+                renderCharts(data.historicalData);
+                analysis.classList.remove('hidden');
+            };
+
+            const renderCharts = (hist) => {
+                if (charts.price) charts.price.destroy();
+                if (charts.volume) charts.volume.destroy();
+
+                const ctxP = document.getElementById('price-chart').getContext('2d');
+                charts.price = new Chart(ctxP, {
+                    type: 'line',
+                    data: {
+                        labels: hist.dates,
+                        datasets: [{
+                            label: '收盘价',
+                            data: hist.prices,
+                            borderColor: '#1a56db',
+                            backgroundColor: 'rgba(26, 86, 219, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        }]
+                    }
+                });
+
+                const ctxV = document.getElementById('volume-chart').getContext('2d');
+                charts.volume = new Chart(ctxV, {
+                    type: 'bar',
+                    data: {
+                        labels: hist.dates,
+                        datasets: [{
+                            label: '成交量',
+                            data: hist.volumes,
+                            backgroundColor: 'rgba(100, 116, 139, 0.5)'
+                        }]
+                    }
+                });
+            };
+
+            btn.addEventListener('click', () => {
+                const code = input.value.trim();
+                if (code) fetchData(code);
+            });
+        });
+    </script>
+</body>
+</html>
