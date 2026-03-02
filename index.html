@@ -109,6 +109,7 @@
                             <div>
                                 <p class="text-sm text-blue-600 font-medium">估算内在价值 (Intrinsic Value)</p>
                                 <p class="text-xs text-blue-400">格雷厄姆公式: EPS(TTM) × (8.5 + 2×<span id="g-val-display">---</span>%) &nbsp;|&nbsp; EPS(TTM) = <span id="eps-formula-display">---</span></p>
+                        <p id="valuation-note" class="text-xs text-red-400 mt-1"></p>
                             </div>
                             <div id="intrinsic-value" class="text-2xl font-bold text-blue-700">---</div>
                         </div>
@@ -225,17 +226,42 @@
 
                 // 证券分析部分
                 const iv = data.metrics.intrinsicValue;
-                document.getElementById('intrinsic-value').textContent = iv > 0 ? `${prefix}${iv.toFixed(2)}` : '无法计算';
-                
+                const isLoss = data.metrics.is_loss_making;
+                const note  = data.metrics.valuation_note;
+                const ivEl  = document.getElementById('intrinsic-value');
+                if (iv > 0) {
+                    ivEl.textContent = `${prefix}${iv.toFixed(2)}`;
+                    ivEl.className = 'text-2xl font-bold text-blue-700';
+                } else if (isLoss) {
+                    ivEl.textContent = '亏损状态';
+                    ivEl.className = 'text-2xl font-bold text-red-500';
+                } else {
+                    ivEl.textContent = '数据不足';
+                    ivEl.className = 'text-2xl font-bold text-gray-400';
+                }
+                // 显示估值备注
+                const noteEl = document.getElementById('valuation-note');
+                if (noteEl) noteEl.textContent = note || '';
+
+                // EPS 显示（含负数）
+                const epsVal = data.metrics.eps;
+                document.getElementById('eps-display').textContent = epsVal !== 0 ? `${prefix}${epsVal.toFixed(2)}` : '---';
+                document.getElementById('eps-formula-display').textContent = epsVal > 0 ? `${prefix}${epsVal.toFixed(2)}` : (isLoss ? `${prefix}${epsVal.toFixed(2)}(亏损)` : '---');
+
                 const sm = data.metrics.safetyMargin;
                 const smValEl = document.getElementById('safety-margin-val');
-                smValEl.textContent = sm.toFixed(1) + '%';
-                smValEl.className = `font-bold ${sm >= 30 ? 'text-success' : (sm > 0 ? 'text-warning' : 'text-danger')}`;
+                if (sm === null || sm === undefined) {
+                    smValEl.textContent = isLoss ? '亏损，不适用' : 'N/A';
+                    smValEl.className = 'font-bold text-gray-400';
+                } else {
+                    smValEl.textContent = sm.toFixed(1) + '%';
+                    smValEl.className = `font-bold ${sm >= 30 ? 'text-success' : (sm > 0 ? 'text-warning' : 'text-danger')}`;
+                }
                 
                 const smBar = document.getElementById('safety-margin-bar');
-                const barWidth = Math.min(Math.max(sm, 0), 100);
+                const barWidth = sm !== null && sm !== undefined ? Math.min(Math.max(sm, 0), 100) : 0;
                 smBar.style.width = barWidth + '%';
-                smBar.className = `h-4 rounded-full transition-all duration-500 ${sm >= 30 ? 'bg-success' : (sm > 0 ? 'bg-warning' : 'bg-danger')}`;
+                smBar.className = `h-4 rounded-full transition-all duration-500 ${sm !== null && sm >= 30 ? 'bg-success' : (sm !== null && sm > 0 ? 'bg-warning' : 'bg-gray-300')}`;
 
                 // 渲染格雷厄姆准则列表
                 const rulesList = document.getElementById('graham-rules-list');
@@ -253,9 +279,12 @@
                 document.getElementById('eval-summary').textContent = data.summary.evaluation;
                 document.getElementById('advice-text').textContent = data.summary.advice;
                 const iconEl = document.getElementById('eval-icon');
-                if (sm >= 30) {
+                const evalText = data.summary.evaluation;
+                if (evalText === '亏损企业') {
+                    iconEl.innerHTML = '<i class="fa fa-times-circle text-5xl text-red-500"></i>';
+                } else if (sm !== null && sm >= 30) {
                     iconEl.innerHTML = '<i class="fa fa-trophy text-5xl text-success"></i>';
-                } else if (sm > 0) {
+                } else if (sm !== null && sm > 0) {
                     iconEl.innerHTML = '<i class="fa fa-hand-stop-o text-5xl text-warning"></i>';
                 } else {
                     iconEl.innerHTML = '<i class="fa fa-warning text-5xl text-danger"></i>';
